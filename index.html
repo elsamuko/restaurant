@@ -112,7 +112,6 @@
 
     <div class="totals">
       <div class="row"><span>Food</span><span id="foodSum"></span></div>
-      <div class="row dep"><span id="depLabel">Deposit</span><span id="depSum"></span></div>
       <div class="row grand"><span>Total</span><span id="total"></span></div>
     </div>
 
@@ -254,10 +253,6 @@ function renderOrder() {
   const dep = depositCount * state.deposit;
   const total = food + dep;
   $('foodSum').textContent = money(food);
-  $('depLabel').textContent = depositCount === 0 ? 'Deposit'
-    : depositCount > 0 ? `Deposit (${depositCount} × ${money(state.deposit)})`
-    : `Deposit return (${-depositCount} × ${money(state.deposit)})`;
-  $('depSum').textContent = money(dep);
   $('total').textContent = money(total);
 
   const given = parseMoney($('given').value);
