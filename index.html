@@ -4,10 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Kassenrechner</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#2f6f4e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kasse">
 <style>
   :root {
     --bg: #f4f1ea; --card: #fff; --ink: #222; --muted: #777;
-    --accent: #2f6f4e; --accent-ink: #fff; --deposit: #2b5d9b; --danger: #b3261e;
+    --accent: #2f6f4e; --accent-ink: #fff; --drink: #b5651d; --deposit: #2b5d9b; --danger: #b3261e;
     --line: #e2ddd2;
   }
   * { box-sizing: border-box; }
@@ -32,11 +39,18 @@
   .item:active { transform: scale(.97); }
   .item .name { font-weight: 600; font-size: 1.05rem; }
   .item .price { opacity: .9; margin-top: 4px; }
+  .item.drink { background: var(--drink); }
+  .item.drink .badge { color: var(--drink); }
+  .item.soldout { background: #bbb; color: #555; filter: grayscale(1); opacity: .6; }
+  .item.soldout .name { text-decoration: line-through; }
+  .editing .item.soldout { opacity: .8; }
+  .cat { margin: 4px 0 8px; font-size: .95rem; color: var(--accent); border-bottom: 2px solid currentColor; padding-bottom: 4px; }
+  .cat.drink { color: var(--drink); margin-top: 18px; }
   .item.deposit { background: var(--deposit); }
   .item.deposit.return { background: #fff; color: var(--deposit); border: 2px solid var(--deposit); }
   .item .badge { position: absolute; top: 6px; right: 8px; background: #fff; color: var(--accent); border-radius: 999px;
                  min-width: 24px; padding: 0 6px; font-size: .85rem; font-weight: 700; }
-  .edit-tools { display: none; gap: 4px; margin-top: 8px; }
+  .edit-tools { display: none; gap: 4px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
   .editing .edit-tools { display: flex; }
   .editing .item:not(.deposit) { cursor: default; }
   .edit-tools button { background: rgba(255,255,255,.25); color: inherit; padding: 4px 8px; }
@@ -46,6 +60,7 @@
   input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
   .add-form input[name=name] { flex: 2 1 140px; }
   .add-form input[name=price] { flex: 1 1 80px; }
+  .add-form select { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
   .deposit-row { display: flex; gap: 10px; margin-top: 14px; }
   .deposit-row .item { flex: 1; min-height: 64px; }
   .deposit-setting { display: none; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); }
@@ -85,11 +100,12 @@
 <main>
   <section id="menuSection">
     <h2>Speisekarte</h2>
-    <div class="grid" id="menu"></div>
+    <div id="menu"></div>
 
     <form class="add-form" id="addForm">
       <input name="name" placeholder="Name" required>
       <input name="price" placeholder="Preis z.B. 4,50" inputmode="decimal" required>
+      <select name="kind"><option value="food">Speise</option><option value="drink">Getränk</option></select>
       <button class="btn primary" type="submit">Hinzufügen</button>
     </form>
 
@@ -154,13 +170,13 @@ const defaultMenu = [
   ['Käse-Weintrauben-Spieß', 300],
   ['Kuchen', 200],
   // Getränke
-  ['Kaffee', 200],
-  ['Tee', 200],
-  ['Wasser (Glas)', 150],
-  ['Wasser (Flasche)', 400],
-  ['Cola / Fanta / Sprite (Glas)', 200],
-  ['Cola / Fanta / Sprite (Flasche)', 500],
-].map(([name, price], i) => ({ id: i + 1, name, price }));
+  ['Kaffee', 200, true],
+  ['Tee', 200, true],
+  ['Wasser (Glas)', 150, true],
+  ['Wasser (Flasche)', 400, true],
+  ['Cola / Fanta / Sprite (Glas)', 200, true],
+  ['Cola / Fanta / Sprite (Flasche)', 500, true],
+].map(([name, price, drink = false], i) => ({ id: i + 1, name, price, drink }));
 const defaults = {
   menu: defaultMenu,
   deposit: 100,
@@ -168,6 +184,10 @@ const defaults = {
   nextId: defaultMenu.length + 1,
 };
 let state = Object.assign({}, defaults, JSON.parse(localStorage.getItem(STORE) || '{}'));
+// older saved menus have no drink flag: take it from the default list by name
+state.menu.forEach(it => {
+  if (it.drink === undefined) it.drink = !!(defaultMenu.find(d => d.name === it.name) || {}).drink;
+});
 let order = [];        // [{id, name, price, qty}]
 let depositCount = 0;  // positive = charged, negative = returned
 let editing = false;
@@ -178,36 +198,62 @@ const $ = id => document.getElementById(id);
 function renderMenu() {
   const menu = $('menu');
   menu.innerHTML = '';
-  state.menu.forEach((it, i) => {
-    const el = document.createElement('div');
-    el.className = 'item';
-    const qty = (order.find(o => o.id === it.id) || {}).qty;
-    el.innerHTML = `
-      ${qty ? `<span class="badge">${qty}</span>` : ''}
-      <span class="name"></span><span class="price">${money(it.price)}</span>
-      <div class="edit-tools">
-        <button data-act="left" title="Nach links">◀</button>
-        <button data-act="right" title="Nach rechts">▶</button>
-        <button data-act="edit" title="Bearbeiten">✎</button>
-        <button data-act="del" class="del" title="Entfernen">✕</button>
-      </div>`;
-    el.querySelector('.name').textContent = it.name;
-    el.addEventListener('click', e => {
-      const act = e.target.dataset.act;
-      if (act) { e.stopPropagation(); menuAction(act, i); return; }
-      if (!editing) addToOrder(it);
-    });
-    menu.appendChild(el);
+  [['Speisen', false], ['Getränke', true]].forEach(([title, isDrink]) => {
+    const items = state.menu.map((it, i) => [it, i]).filter(([it]) => !!it.drink === isDrink);
+    if (!items.length) return;
+    const h = document.createElement('h3');
+    h.className = 'cat' + (isDrink ? ' drink' : '');
+    h.textContent = title;
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    menu.append(h, grid);
+    items.forEach(([it, i]) => grid.appendChild(menuButton(it, i)));
   });
   $('depPrice1').textContent = money(state.deposit);
   $('depPrice2').textContent = money(state.deposit);
 }
 
+function menuButton(it, i) {
+  const el = document.createElement('div');
+  el.className = 'item' + (it.drink ? ' drink' : '') + (it.soldOut ? ' soldout' : '');
+  const qty = (order.find(o => o.id === it.id) || {}).qty;
+  el.innerHTML = `
+    ${qty ? `<span class="badge">${qty}</span>` : ''}
+    <span class="name"></span><span class="price">${it.soldOut ? 'Ausverkauft' : money(it.price)}</span>
+    <div class="edit-tools">
+      <button data-act="left" title="Nach links">◀</button>
+      <button data-act="right" title="Nach rechts">▶</button>
+      <button data-act="edit" title="Bearbeiten">✎</button>
+      <button data-act="kind" title="Speise/Getränk wechseln">${it.drink ? '🍽' : '🥤'}</button>
+      <button data-act="soldout" title="${it.soldOut ? 'Wieder verfügbar' : 'Ausverkauft'}">${it.soldOut ? '✓' : '⊘'}</button>
+      <button data-act="del" class="del" title="Entfernen">✕</button>
+    </div>`;
+  el.querySelector('.name').textContent = it.name;
+  el.addEventListener('click', e => {
+    const act = e.target.dataset.act;
+    if (act) { e.stopPropagation(); menuAction(act, i); return; }
+    if (!editing && !it.soldOut) addToOrder(it);
+  });
+  return el;
+}
+
+// index of the nearest item in the same section (food/drink), in direction dir
+function neighbour(i, dir) {
+  const m = state.menu;
+  for (let j = i + dir; j >= 0 && j < m.length; j += dir)
+    if (!!m[j].drink === !!m[i].drink) return j;
+  return -1;
+}
+
 function menuAction(act, i) {
   const m = state.menu;
-  if (act === 'left' && i > 0) [m[i - 1], m[i]] = [m[i], m[i - 1]];
-  if (act === 'right' && i < m.length - 1) [m[i + 1], m[i]] = [m[i], m[i + 1]];
+  if (act === 'left' || act === 'right') {
+    const j = neighbour(i, act === 'left' ? -1 : 1);
+    if (j >= 0) [m[i], m[j]] = [m[j], m[i]];
+  }
+  if (act === 'soldout') m[i].soldOut = !m[i].soldOut;
   if (act === 'del' && confirm(`"${m[i].name}" von der Speisekarte entfernen?`)) m.splice(i, 1);
+  if (act === 'kind') m[i].drink = !m[i].drink;
   if (act === 'edit') {
     const name = prompt('Name', m[i].name);
     if (name === null) return;
@@ -334,11 +380,16 @@ $('addForm').addEventListener('submit', e => {
   const f = e.target;
   const price = parseMoney(f.price.value);
   if (!f.name.value.trim() || price === null || price < 0) { alert('Bitte Name und gültigen Preis eingeben.'); return; }
-  state.menu.push({ id: state.nextId++, name: f.name.value.trim(), price });
+  state.menu.push({ id: state.nextId++, name: f.name.value.trim(), price, drink: f.kind.value === 'drink' });
   save(); f.reset(); f.name.focus(); render();
 });
 
 render();
+
+// offline support (only works when served over http(s), not when opened as a local file)
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js');
+}
 </script>
 </body>
 </html>
