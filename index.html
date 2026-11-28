@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Stand Calculator</title>
+<style>
+  :root {
+    --bg: #f4f1ea; --card: #fff; --ink: #222; --muted: #777;
+    --accent: #2f6f4e; --accent-ink: #fff; --deposit: #2b5d9b; --danger: #b3261e;
+    --line: #e2ddd2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--accent); color: var(--accent-ink); }
+  header h1 { margin: 0; font-size: 1.2rem; }
+  main { display: grid; grid-template-columns: 1fr 380px; gap: 16px; padding: 16px; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h2 { margin: 0 0 10px; font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 8px; }
+  .btn { padding: 8px 12px; background: #e9e5db; color: var(--ink); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  .btn.danger { background: var(--danger); color: #fff; }
+  header .btn { background: rgba(255,255,255,.18); color: #fff; }
+  header .btn.on { background: #fff; color: var(--accent); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .item { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center;
+          min-height: 90px; padding: 10px; background: var(--accent); color: var(--accent-ink); border-radius: 10px;
+          text-align: center; user-select: none; }
+  .item:active { transform: scale(.97); }
+  .item .name { font-weight: 600; font-size: 1.05rem; }
+  .item .price { opacity: .9; margin-top: 4px; }
+  .item.deposit { background: var(--deposit); }
+  .item.deposit.return { background: #fff; color: var(--deposit); border: 2px solid var(--deposit); }
+  .item .badge { position: absolute; top: 6px; right: 8px; background: #fff; color: var(--accent); border-radius: 999px;
+                 min-width: 24px; padding: 0 6px; font-size: .85rem; font-weight: 700; }
+  .edit-tools { display: none; gap: 4px; margin-top: 8px; }
+  .editing .edit-tools { display: flex; }
+  .editing .item:not(.deposit) { cursor: default; }
+  .edit-tools button { background: rgba(255,255,255,.25); color: inherit; padding: 4px 8px; }
+  .edit-tools button.del { background: var(--danger); color: #fff; }
+  .add-form { display: none; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .editing .add-form { display: flex; }
+  input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+  .add-form input[name=name] { flex: 2 1 140px; }
+  .add-form input[name=price] { flex: 1 1 80px; }
+  .deposit-row { display: flex; gap: 10px; margin-top: 14px; }
+  .deposit-row .item { flex: 1; min-height: 64px; }
+  .deposit-setting { display: none; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); }
+  .editing .deposit-setting { display: flex; }
+  .deposit-setting input { width: 100px; }
+
+  .order { display: flex; flex-direction: column; min-height: 300px; }
+  .lines { list-style: none; margin: 0; padding: 0; flex: 1; }
+  .lines li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .lines .lname { font-weight: 600; }
+  .lines .lsub { color: var(--muted); font-size: .85rem; }
+  .lines .lsum { font-variant-numeric: tabular-nums; text-align: right; min-width: 70px; }
+  .qty { display: flex; gap: 4px; }
+  .qty button { width: 32px; height: 32px; background: #e9e5db; font-weight: 700; }
+  .qty button.x { background: #f6dedc; color: var(--danger); }
+  .empty { color: var(--muted); text-align: center; padding: 30px 0; }
+  .totals { margin-top: 12px; font-variant-numeric: tabular-nums; }
+  .totals .row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .totals .dep { color: var(--deposit); font-weight: 600; }
+  .totals .grand { font-size: 1.8rem; font-weight: 800; border-top: 2px solid var(--ink); margin-top: 6px; padding-top: 8px; }
+  .change { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .change input { width: 110px; }
+  .change .out { margin-left: auto; font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .change .out.neg { color: var(--danger); }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .quick button { padding: 6px 10px; background: #e9e5db; }
+  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .actions .btn { flex: 1; padding: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Stand Calculator</h1>
+  <button class="btn" id="editToggle">Edit menu</button>
+</header>
+
+<main>
+  <section id="menuSection">
+    <h2>Menu</h2>
+    <div class="grid" id="menu"></div>
+
+    <form class="add-form" id="addForm">
+      <input name="name" placeholder="Item name" required>
+      <input name="price" placeholder="Price e.g. 4,50" inputmode="decimal" required>
+      <button class="btn primary" type="submit">Add item</button>
+    </form>
+
+    <div class="deposit-row">
+      <div class="item deposit" id="addDeposit">
+        <span class="name">+ Deposit</span><span class="price" id="depPrice1"></span>
+      </div>
+      <div class="item deposit return" id="returnDeposit">
+        <span class="name">− Deposit return</span><span class="price" id="depPrice2"></span>
+      </div>
+    </div>
+    <label class="deposit-setting">Deposit amount:
+      <input id="depositAmount" inputmode="decimal">
+    </label>
+  </section>
+
+  <section class="order">
+    <h2>Current order</h2>
+    <ul class="lines" id="lines"></ul>
+
+    <div class="totals">
+      <div class="row"><span>Food</span><span id="foodSum"></span></div>
+      <div class="row dep"><span id="depLabel">Deposit</span><span id="depSum"></span></div>
+      <div class="row grand"><span>Total</span><span id="total"></span></div>
+    </div>
+
+    <div class="change">
+      <span>Given</span>
+      <input id="given" inputmode="decimal" placeholder="0,00">
+      <span class="out" id="changeOut"></span>
+    </div>
+    <div class="quick" id="quick"></div>
+
+    <div class="actions">
+      <button class="btn danger" id="clear">Clear order</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const CURRENCY = 'EUR';
+const fmt = new Intl.NumberFormat(navigator.language || 'de-DE', { style: 'currency', currency: CURRENCY });
+const money = cents => fmt.format(cents / 100);
+const parseMoney = s => {
+  const n = parseFloat(String(s).replace(/\s/g, '').replace(',', '.'));
+  return isNaN(n) ? null : Math.round(n * 100);
+};
+
+const STORE = 'standCalc.v1';
+const defaults = {
+  menu: [
+    { id: 1, name: 'Bratwurst', price: 400 },
+    { id: 2, name: 'Fries', price: 350 },
+    { id: 3, name: 'Soft drink', price: 250 },
+  ],
+  deposit: 100,
+  nextId: 4,
+};
+let state = Object.assign({}, defaults, JSON.parse(localStorage.getItem(STORE) || '{}'));
+let order = [];        // [{id, name, price, qty}]
+let depositCount = 0;  // positive = charged, negative = returned
+let editing = false;
+
+const save = () => localStorage.setItem(STORE, JSON.stringify(state));
+const $ = id => document.getElementById(id);
+
+function renderMenu() {
+  const menu = $('menu');
+  menu.innerHTML = '';
+  state.menu.forEach((it, i) => {
+    const el = document.createElement('div');
+    el.className = 'item';
+    const qty = (order.find(o => o.id === it.id) || {}).qty;
+    el.innerHTML = `
+      ${qty ? `<span class="badge">${qty}</span>` : ''}
+      <span class="name"></span><span class="price">${money(it.price)}</span>
+      <div class="edit-tools">
+        <button data-act="left" title="Move left">◀</button>
+        <button data-act="right" title="Move right">▶</button>
+        <button data-act="edit" title="Edit">✎</button>
+        <button data-act="del" class="del" title="Remove">✕</button>
+      </div>`;
+    el.querySelector('.name').textContent = it.name;
+    el.addEventListener('click', e => {
+      const act = e.target.dataset.act;
+      if (act) { e.stopPropagation(); menuAction(act, i); return; }
+      if (!editing) addToOrder(it);
+    });
+    menu.appendChild(el);
+  });
+  $('depPrice1').textContent = money(state.deposit);
+  $('depPrice2').textContent = money(state.deposit);
+}
+
+function menuAction(act, i) {
+  const m = state.menu;
+  if (act === 'left' && i > 0) [m[i - 1], m[i]] = [m[i], m[i - 1]];
+  if (act === 'right' && i < m.length - 1) [m[i + 1], m[i]] = [m[i], m[i + 1]];
+  if (act === 'del' && confirm(`Remove "${m[i].name}" from the menu?`)) m.splice(i, 1);
+  if (act === 'edit') {
+    const name = prompt('Name', m[i].name);
+    if (name === null) return;
+    const price = parseMoney(prompt('Price', (m[i].price / 100).toFixed(2)));
+    if (name.trim()) m[i].name = name.trim();
+    if (price !== null && price >= 0) m[i].price = price;
+  }
+  save(); render();
+}
+
+function addToOrder(it) {
+  const line = order.find(o => o.id === it.id);
+  if (line) line.qty++;
+  else order.push({ id: it.id, name: it.name, price: it.price, qty: 1 });
+  render();
+}
+
+function renderOrder() {
+  const ul = $('lines');
+  ul.innerHTML = '';
+  if (!order.length && !depositCount) ul.innerHTML = '<li class="empty" style="display:block">Tap menu items to add them</li>';
+  order.forEach((l, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <div><div class="lname"></div><div class="lsub">${l.qty} × ${money(l.price)}</div></div>
+      <div class="qty">
+        <button data-act="dec">−</button><button data-act="inc">+</button><button data-act="rm" class="x" title="Remove">✕</button>
+      </div>
+      <div class="lsum">${money(l.qty * l.price)}</div>`;
+    li.querySelector('.lname').textContent = l.name;
+    li.addEventListener('click', e => {
+      const act = e.target.dataset.act;
+      if (act === 'inc') l.qty++;
+      if (act === 'dec') l.qty--;
+      if (act === 'rm' || l.qty <= 0) order.splice(i, 1);
+      if (act) render();
+    });
+    ul.appendChild(li);
+  });
+
+  if (depositCount !== 0) {
+    const li = document.createElement('li');
+    const n = Math.abs(depositCount);
+    li.innerHTML = `
+      <div><div class="lname" style="color:var(--deposit)">${depositCount > 0 ? 'Deposit' : 'Deposit return'}</div>
+        <div class="lsub">${n} × ${money(state.deposit)}</div></div>
+      <div class="qty">
+        <button data-act="dec">−</button><button data-act="inc">+</button><button data-act="rm" class="x" title="Remove">✕</button>
+      </div>
+      <div class="lsum">${money(depositCount * state.deposit)}</div>`;
+    li.addEventListener('click', e => {
+      const act = e.target.dataset.act;
+      const dir = Math.sign(depositCount);
+      if (act === 'inc') depositCount += dir;   // one more deposit / return
+      if (act === 'dec') depositCount -= dir;   // one less
+      if (act === 'rm') depositCount = 0;
+      if (act) render();
+    });
+    ul.appendChild(li);
+  }
+
+  const food = order.reduce((s, l) => s + l.qty * l.price, 0);
+  const dep = depositCount * state.deposit;
+  const total = food + dep;
+  $('foodSum').textContent = money(food);
+  $('depLabel').textContent = depositCount === 0 ? 'Deposit'
+    : depositCount > 0 ? `Deposit (${depositCount} × ${money(state.deposit)})`
+    : `Deposit return (${-depositCount} × ${money(state.deposit)})`;
+  $('depSum').textContent = money(dep);
+  $('total').textContent = money(total);
+
+  const given = parseMoney($('given').value);
+  const out = $('changeOut');
+  if (given === null) { out.textContent = total < 0 ? `Pay out ${money(-total)}` : ''; out.className = 'out'; }
+  else {
+    const diff = given - total;
+    out.textContent = diff >= 0 ? `Change ${money(diff)}` : `Missing ${money(-diff)}`;
+    out.className = 'out' + (diff < 0 ? ' neg' : '');
+  }
+
+  // quick "given" buttons: exact + common notes above total
+  const q = $('quick');
+  q.innerHTML = '';
+  if (total > 0) {
+    const opts = new Set([total]);
+    [500, 1000, 2000, 5000, 10000].forEach(n => { if (n > total) opts.add(n); });
+    [...opts].slice(0, 5).forEach(c => {
+      const b = document.createElement('button');
+      b.textContent = c === total ? 'Exact' : money(c);
+      b.onclick = () => { $('given').value = (c / 100).toFixed(2); render(); };
+      q.appendChild(b);
+    });
+  }
+}
+
+function render() { renderMenu(); renderOrder(); }
+
+$('addDeposit').onclick = () => { depositCount++; render(); };
+$('returnDeposit').onclick = () => { depositCount--; render(); };
+$('given').addEventListener('input', renderOrder);
+$('clear').onclick = () => { order = []; depositCount = 0; $('given').value = ''; render(); };
+
+$('editToggle').onclick = () => {
+  editing = !editing;
+  $('menuSection').classList.toggle('editing', editing);
+  $('editToggle').classList.toggle('on', editing);
+  $('editToggle').textContent = editing ? 'Done' : 'Edit menu';
+  $('depositAmount').value = (state.deposit / 100).toFixed(2);
+};
+
+$('depositAmount').addEventListener('change', e => {
+  const v = parseMoney(e.target.value);
+  if (v !== null && v >= 0) { state.deposit = v; save(); render(); }
+});
+
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target;
+  const price = parseMoney(f.price.value);
+  if (!f.name.value.trim() || price === null || price < 0) { alert('Please enter a name and a valid price.'); return; }
+  state.menu.push({ id: state.nextId++, name: f.name.value.trim(), price });
+  save(); f.reset(); f.name.focus(); render();
+});
+
+render();
+</script>
+</body>
+</html>
