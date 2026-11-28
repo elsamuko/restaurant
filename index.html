@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Stand Calculator</title>
+<title>Kassenrechner</title>
 <style>
   :root {
     --bg: #f4f1ea; --card: #fff; --ink: #222; --muted: #777;
@@ -78,74 +78,94 @@
 </head>
 <body>
 <header>
-  <h1>Stand Calculator</h1>
-  <button class="btn" id="editToggle">Edit menu</button>
+  <h1>Kassenrechner</h1>
+  <button class="btn" id="editToggle">Menü bearbeiten</button>
 </header>
 
 <main>
   <section id="menuSection">
-    <h2>Menu</h2>
+    <h2>Speisekarte</h2>
     <div class="grid" id="menu"></div>
 
     <form class="add-form" id="addForm">
-      <input name="name" placeholder="Item name" required>
-      <input name="price" placeholder="Price e.g. 4,50" inputmode="decimal" required>
-      <button class="btn primary" type="submit">Add item</button>
+      <input name="name" placeholder="Name" required>
+      <input name="price" placeholder="Preis z.B. 4,50" inputmode="decimal" required>
+      <button class="btn primary" type="submit">Hinzufügen</button>
     </form>
 
     <div class="deposit-row">
       <div class="item deposit" id="addDeposit">
-        <span class="name">+ Deposit</span><span class="price" id="depPrice1"></span>
+        <span class="name">+ Pfand</span><span class="price" id="depPrice1"></span>
       </div>
       <div class="item deposit return" id="returnDeposit">
-        <span class="name">− Deposit return</span><span class="price" id="depPrice2"></span>
+        <span class="name">− Pfand zurück</span><span class="price" id="depPrice2"></span>
       </div>
     </div>
-    <label class="deposit-setting">Deposit amount:
+    <label class="deposit-setting">Pfandbetrag:
       <input id="depositAmount" inputmode="decimal">
+    </label>
+    <label class="deposit-setting">
+      <input type="checkbox" id="autoDeposit"> Pfand automatisch zu jedem Artikel hinzufügen
     </label>
   </section>
 
   <section class="order">
-    <h2>Current order</h2>
+    <h2>Aktuelle Bestellung</h2>
     <ul class="lines" id="lines"></ul>
 
     <div class="totals">
-      <div class="row"><span>Food</span><span id="foodSum"></span></div>
-      <div class="row grand"><span>Total</span><span id="total"></span></div>
+      <div class="row"><span>Zwischensumme</span><span id="foodSum"></span></div>
+      <div class="row grand"><span>Gesamt</span><span id="total"></span></div>
     </div>
 
     <div class="change">
-      <span>Given</span>
+      <span>Gegeben</span>
       <input id="given" inputmode="decimal" placeholder="0,00">
       <span class="out" id="changeOut"></span>
     </div>
     <div class="quick" id="quick"></div>
 
     <div class="actions">
-      <button class="btn danger" id="clear">Clear order</button>
+      <button class="btn danger" id="clear">Neue Bestellung</button>
     </div>
   </section>
 </main>
 
 <script>
 const CURRENCY = 'EUR';
-const fmt = new Intl.NumberFormat(navigator.language || 'de-DE', { style: 'currency', currency: CURRENCY });
+const fmt = new Intl.NumberFormat('de-DE', { style: 'currency', currency: CURRENCY });
 const money = cents => fmt.format(cents / 100);
 const parseMoney = s => {
   const n = parseFloat(String(s).replace(/\s/g, '').replace(',', '.'));
   return isNaN(n) ? null : Math.round(n * 100);
 };
 
-const STORE = 'standCalc.v1';
+const STORE = 'standCalc.v2';
+const defaultMenu = [
+  // Speisen
+  ['Belegte Brötchenhälfte', 250],
+  ['Kartoffelsuppe', 600],
+  ['Lauchcremesuppe', 600],
+  ['Kartoffelsalat', 350],
+  ['Nudelsalat', 350],
+  ['Kartoffelsalat + Würstchen', 500],
+  ['Nudelsalat + Würstchen', 500],
+  ['Würstchen', 200],
+  ['Käse-Weintrauben-Spieß', 300],
+  ['Kuchen', 200],
+  // Getränke
+  ['Kaffee', 200],
+  ['Tee', 200],
+  ['Wasser (Glas)', 150],
+  ['Wasser (Flasche)', 400],
+  ['Cola / Fanta / Sprite (Glas)', 200],
+  ['Cola / Fanta / Sprite (Flasche)', 500],
+].map(([name, price], i) => ({ id: i + 1, name, price }));
 const defaults = {
-  menu: [
-    { id: 1, name: 'Bratwurst', price: 400 },
-    { id: 2, name: 'Fries', price: 350 },
-    { id: 3, name: 'Soft drink', price: 250 },
-  ],
+  menu: defaultMenu,
   deposit: 100,
-  nextId: 4,
+  autoDeposit: true,  // add one deposit with every item
+  nextId: defaultMenu.length + 1,
 };
 let state = Object.assign({}, defaults, JSON.parse(localStorage.getItem(STORE) || '{}'));
 let order = [];        // [{id, name, price, qty}]
@@ -166,10 +186,10 @@ function renderMenu() {
       ${qty ? `<span class="badge">${qty}</span>` : ''}
       <span class="name"></span><span class="price">${money(it.price)}</span>
       <div class="edit-tools">
-        <button data-act="left" title="Move left">◀</button>
-        <button data-act="right" title="Move right">▶</button>
-        <button data-act="edit" title="Edit">✎</button>
-        <button data-act="del" class="del" title="Remove">✕</button>
+        <button data-act="left" title="Nach links">◀</button>
+        <button data-act="right" title="Nach rechts">▶</button>
+        <button data-act="edit" title="Bearbeiten">✎</button>
+        <button data-act="del" class="del" title="Entfernen">✕</button>
       </div>`;
     el.querySelector('.name').textContent = it.name;
     el.addEventListener('click', e => {
@@ -187,11 +207,11 @@ function menuAction(act, i) {
   const m = state.menu;
   if (act === 'left' && i > 0) [m[i - 1], m[i]] = [m[i], m[i - 1]];
   if (act === 'right' && i < m.length - 1) [m[i + 1], m[i]] = [m[i], m[i + 1]];
-  if (act === 'del' && confirm(`Remove "${m[i].name}" from the menu?`)) m.splice(i, 1);
+  if (act === 'del' && confirm(`"${m[i].name}" von der Speisekarte entfernen?`)) m.splice(i, 1);
   if (act === 'edit') {
     const name = prompt('Name', m[i].name);
     if (name === null) return;
-    const price = parseMoney(prompt('Price', (m[i].price / 100).toFixed(2)));
+    const price = parseMoney(prompt('Preis', (m[i].price / 100).toFixed(2)));
     if (name.trim()) m[i].name = name.trim();
     if (price !== null && price >= 0) m[i].price = price;
   }
@@ -202,26 +222,33 @@ function addToOrder(it) {
   const line = order.find(o => o.id === it.id);
   if (line) line.qty++;
   else order.push({ id: it.id, name: it.name, price: it.price, qty: 1 });
+  if (state.autoDeposit) depositCount++;
   render();
+}
+
+// when items leave the order, take their auto-added deposit with them (never below 0)
+function dropDeposit(n) {
+  if (state.autoDeposit && depositCount > 0) depositCount = Math.max(0, depositCount - n);
 }
 
 function renderOrder() {
   const ul = $('lines');
   ul.innerHTML = '';
-  if (!order.length && !depositCount) ul.innerHTML = '<li class="empty" style="display:block">Tap menu items to add them</li>';
+  if (!order.length && !depositCount) ul.innerHTML = '<li class="empty" style="display:block">Artikel antippen, um sie hinzuzufügen</li>';
   order.forEach((l, i) => {
     const li = document.createElement('li');
     li.innerHTML = `
       <div><div class="lname"></div><div class="lsub">${l.qty} × ${money(l.price)}</div></div>
       <div class="qty">
-        <button data-act="dec">−</button><button data-act="inc">+</button><button data-act="rm" class="x" title="Remove">✕</button>
+        <button data-act="dec">−</button><button data-act="inc">+</button><button data-act="rm" class="x" title="Entfernen">✕</button>
       </div>
       <div class="lsum">${money(l.qty * l.price)}</div>`;
     li.querySelector('.lname').textContent = l.name;
     li.addEventListener('click', e => {
       const act = e.target.dataset.act;
-      if (act === 'inc') l.qty++;
-      if (act === 'dec') l.qty--;
+      if (act === 'inc') { l.qty++; if (state.autoDeposit) depositCount++; }
+      if (act === 'dec') { l.qty--; dropDeposit(1); }
+      if (act === 'rm') dropDeposit(l.qty);
       if (act === 'rm' || l.qty <= 0) order.splice(i, 1);
       if (act) render();
     });
@@ -232,10 +259,10 @@ function renderOrder() {
     const li = document.createElement('li');
     const n = Math.abs(depositCount);
     li.innerHTML = `
-      <div><div class="lname" style="color:var(--deposit)">${depositCount > 0 ? 'Deposit' : 'Deposit return'}</div>
+      <div><div class="lname" style="color:var(--deposit)">${depositCount > 0 ? 'Pfand' : 'Pfandrückgabe'}</div>
         <div class="lsub">${n} × ${money(state.deposit)}</div></div>
       <div class="qty">
-        <button data-act="dec">−</button><button data-act="inc">+</button><button data-act="rm" class="x" title="Remove">✕</button>
+        <button data-act="dec">−</button><button data-act="inc">+</button><button data-act="rm" class="x" title="Entfernen">✕</button>
       </div>
       <div class="lsum">${money(depositCount * state.deposit)}</div>`;
     li.addEventListener('click', e => {
@@ -257,10 +284,10 @@ function renderOrder() {
 
   const given = parseMoney($('given').value);
   const out = $('changeOut');
-  if (given === null) { out.textContent = total < 0 ? `Pay out ${money(-total)}` : ''; out.className = 'out'; }
+  if (given === null) { out.textContent = total < 0 ? `Auszahlen ${money(-total)}` : ''; out.className = 'out'; }
   else {
     const diff = given - total;
-    out.textContent = diff >= 0 ? `Change ${money(diff)}` : `Missing ${money(-diff)}`;
+    out.textContent = diff >= 0 ? `Rückgeld ${money(diff)}` : `Fehlt ${money(-diff)}`;
     out.className = 'out' + (diff < 0 ? ' neg' : '');
   }
 
@@ -272,7 +299,7 @@ function renderOrder() {
     [500, 1000, 2000, 5000, 10000].forEach(n => { if (n > total) opts.add(n); });
     [...opts].slice(0, 5).forEach(c => {
       const b = document.createElement('button');
-      b.textContent = c === total ? 'Exact' : money(c);
+      b.textContent = c === total ? 'Passend' : money(c);
       b.onclick = () => { $('given').value = (c / 100).toFixed(2); render(); };
       q.appendChild(b);
     });
@@ -290,9 +317,12 @@ $('editToggle').onclick = () => {
   editing = !editing;
   $('menuSection').classList.toggle('editing', editing);
   $('editToggle').classList.toggle('on', editing);
-  $('editToggle').textContent = editing ? 'Done' : 'Edit menu';
+  $('editToggle').textContent = editing ? 'Fertig' : 'Menü bearbeiten';
   $('depositAmount').value = (state.deposit / 100).toFixed(2);
+  $('autoDeposit').checked = state.autoDeposit;
 };
+
+$('autoDeposit').addEventListener('change', e => { state.autoDeposit = e.target.checked; save(); });
 
 $('depositAmount').addEventListener('change', e => {
   const v = parseMoney(e.target.value);
@@ -303,7 +333,7 @@ $('addForm').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target;
   const price = parseMoney(f.price.value);
-  if (!f.name.value.trim() || price === null || price < 0) { alert('Please enter a name and a valid price.'); return; }
+  if (!f.name.value.trim() || price === null || price < 0) { alert('Bitte Name und gültigen Preis eingeben.'); return; }
   state.menu.push({ id: state.nextId++, name: f.name.value.trim(), price });
   save(); f.reset(); f.name.focus(); render();
 });
